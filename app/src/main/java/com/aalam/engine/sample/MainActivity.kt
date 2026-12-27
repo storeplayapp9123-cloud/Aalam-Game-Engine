@@ -1,15 +1,14 @@
 package com.aalam.engine.sample
 
 import android.app.Activity
-import android.opengl.GLSurfaceView
 import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.view.WindowManager
-import com.aalam.engine.render.CubeRenderer
+import com.aalam.engine.render.CubeView
 
 class MainActivity : Activity() {
-    private lateinit var view: GLSurfaceView
+    private lateinit var view: CubeView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -19,9 +18,7 @@ class MainActivity : Activity() {
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
         }
-        view = GLSurfaceView(this)
-        view.setEGLContextClientVersion(2)
-        view.setRenderer(CubeRenderer())
+        view = CubeView(this)
         setContentView(view)
     }
 
