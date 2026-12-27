@@ -3,26 +3,21 @@ package com.aalam.engine.render
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
 import android.opengl.Matrix
+import com.aalam.engine.core.Scene
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
-class CubeRenderer : GLSurfaceView.Renderer {
+class CubeRenderer(private val scene: Scene) : GLSurfaceView.Renderer {
     // touch se badalte hain (UI thread), draw GL thread pe hota hai
     @Volatile var yaw = 30f
     @Volatile var pitch = 25f
     @Volatile var distance = 9f
-    @Volatile var cubeCount = 1
 
     private lateinit var grid: FloatBuffer
     private val object3d = FloatArray(16)
-    private val spots = arrayOf(
-        0f to 0f, 1.5f to 0f, -1.5f to 0f, 0f to 1.5f, 0f to -1.5f,
-        1.5f to 1.5f, -1.5f to -1.5f, 1.5f to -1.5f, -1.5f to 1.5f
-    )
-
     private val projection = FloatArray(16)
     private val camera = FloatArray(16)
     private val model = FloatArray(16)
@@ -102,11 +97,12 @@ class CubeRenderer : GLSurfaceView.Renderer {
         GLES20.glVertexAttribPointer(position, 3, GLES20.GL_FLOAT, false, 12, grid)
         GLES20.glDrawArrays(GLES20.GL_LINES, 0, 44)
 
-        // cubes: rangeen (alpha 0 = position wala colour)
-        GLES20.glUniform4f(color, 0f, 0f, 0f, 0f)
+        // cubes: selected wala safed sa chamakta hai
         GLES20.glVertexAttribPointer(position, 3, GLES20.GL_FLOAT, false, 12, vertices)
-        for (i in 0 until cubeCount) {
-            Matrix.translateM(object3d, 0, model, 0, spots[i].first, 0.5f, spots[i].second)
+        for (cube in scene.cubes) {
+            val glow = if (cube.id == scene.selectedId) 0.6f else 0f
+            GLES20.glUniform4f(color, 1f, 1f, 1f, glow)
+            Matrix.translateM(object3d, 0, model, 0, cube.x, cube.y + 0.5f, cube.z)
             Matrix.scaleM(object3d, 0, 0.5f, 0.5f, 0.5f)
             Matrix.multiplyMM(mvp, 0, viewProjection, 0, object3d, 0)
             GLES20.glUniformMatrix4fv(matrix, 1, false, mvp, 0)
