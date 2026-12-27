@@ -4,20 +4,13 @@ import android.content.Context
 import android.opengl.GLSurfaceView
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
+import com.aalam.engine.core.Scene
 
-class CubeView(context: Context) : GLSurfaceView(context) {
-    private val renderer = CubeRenderer()
+class CubeView(context: Context, scene: Scene) : GLSurfaceView(context) {
+    private val renderer = CubeRenderer(scene)
     private var lastX = 0f
     private var lastY = 0f
     private var pointer = -1
-
-    fun addCube() {
-        if (renderer.cubeCount < 9) renderer.cubeCount++
-    }
-
-    fun removeCube() {
-        if (renderer.cubeCount > 0) renderer.cubeCount--
-    }
 
     private val zoom = ScaleGestureDetector(context,
         object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
