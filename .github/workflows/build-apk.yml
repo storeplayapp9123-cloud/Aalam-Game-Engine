@@ -1,0 +1,40 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build APK (bina Gradle)
+        run: |
+          BT="$ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)"
+          JAR="$ANDROID_HOME/platforms/android-34/android.jar"
+          mkdir -p out/dex
+
+          "$BT/aapt2" link -o out/base.apk -I "$JAR" \
+            --manifest app/src/main/AndroidManifest.xml
+
+          kotlinc app/src/main/java -classpath "$JAR" \
+            -include-runtime -d out/classes.jar
+
+          "$BT/d8" out/classes.jar --lib "$JAR" --min-api 24 --output out/dex
+
+          zip -j out/base.apk out/dex/*.dex
+          "$BT/zipalign" -f 4 out/base.apk out/aligned.apk
+
+          keytool -genkeypair -keystore out/debug.jks -storepass android \
+            -keypass android -alias debug -keyalg RSA -keysize 2048 \
+            -validity 10000 -dname "CN=Debug"
+          "$BT/apksigner" sign --ks out/debug.jks --ks-pass pass:android \
+            --out out/aalam-engine.apk out/aligned.apk
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: aalam-engine-apk
+          path: out/aalam-engine.apk
