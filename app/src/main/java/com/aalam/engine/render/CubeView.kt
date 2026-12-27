@@ -11,6 +11,14 @@ class CubeView(context: Context) : GLSurfaceView(context) {
     private var lastY = 0f
     private var pointer = -1
 
+    fun addCube() {
+        if (renderer.cubeCount < 9) renderer.cubeCount++
+    }
+
+    fun removeCube() {
+        if (renderer.cubeCount > 0) renderer.cubeCount--
+    }
+
     private val zoom = ScaleGestureDetector(context,
         object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScale(detector: ScaleGestureDetector): Boolean {
