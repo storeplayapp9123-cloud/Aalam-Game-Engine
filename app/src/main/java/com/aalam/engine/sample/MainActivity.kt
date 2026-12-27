@@ -1,18 +1,33 @@
 package com.aalam.engine.sample
 
 import android.app.Activity
+import android.content.Context
+import android.content.res.Configuration
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
-import android.widget.Button
-import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import com.aalam.engine.core.Scene
 import com.aalam.engine.render.CubeView
 
 class MainActivity : Activity() {
+    private val scene = Scene()
     private lateinit var view: CubeView
+    private lateinit var list: LinearLayout
+    private lateinit var info: TextView
+
+    // poori screen ko 1280dp chaudi maano (desktop layout)
+    override fun attachBaseContext(base: Context) {
+        val m = base.resources.displayMetrics
+        val config = Configuration(base.resources.configuration)
+        config.densityDpi = maxOf(m.widthPixels, m.heightPixels) * 160 / 1280
+        super.attachBaseContext(base.createConfigurationContext(config))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -22,27 +37,94 @@ class MainActivity : Activity() {
                     WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
         }
-        view = CubeView(this)
-        val toolbar = LinearLayout(this)
-        toolbar.addView(button("+ Cube") { view.addCube() })
-        toolbar.addView(button("- Cube") { view.removeCube() })
+        view = CubeView(this, scene)
 
-        val root = FrameLayout(this)
-        root.addView(view)
-        root.addView(toolbar, FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            FrameLayout.LayoutParams.WRAP_CONTENT,
-            Gravity.TOP or Gravity.CENTER_HORIZONTAL
-        ))
+        val toolbar = panel(LinearLayout.HORIZONTAL)
+        toolbar.addView(text("Aalam Engine    "))
+        toolbar.addView(button("+ Cube") { scene.add(); refresh() })
+        toolbar.addView(button("Delete") { scene.delete(); refresh() })
+
+        list = panel(LinearLayout.VERTICAL)
+        val left = ScrollView(this)
+        left.setBackgroundColor(PANEL)
+        left.addView(list)
+
+        val right = panel(LinearLayout.VERTICAL)
+        info = text("")
+        right.addView(info)
+        right.addView(moveRow("X", 0.5f, 0f, 0f))
+        right.addView(moveRow("Y", 0f, 0.5f, 0f))
+        right.addView(moveRow("Z", 0f, 0f, 0.5f))
+
+        val middle = LinearLayout(this)
+        middle.addView(left, LinearLayout.LayoutParams(dp(200), -1))
+        middle.addView(view, LinearLayout.LayoutParams(0, -1, 1f))
+        middle.addView(right, LinearLayout.LayoutParams(dp(240), -1))
+
+        val root = LinearLayout(this)
+        root.orientation = LinearLayout.VERTICAL
+        root.addView(toolbar, LinearLayout.LayoutParams(-1, dp(56)))
+        root.addView(middle, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
+
+        scene.add()
+        refresh()
     }
 
-    private fun button(label: String, action: () -> Unit): Button {
-        val b = Button(this)
-        b.text = label
+    // list aur right panel ko scene ke hisaab se dobara banao
+    private fun refresh() {
+        list.removeAllViews()
+        list.addView(text("Objects"))
+        for (cube in scene.cubes) {
+            val row = button("Cube ${cube.id}") {
+                scene.selectedId = cube.id
+                refresh()
+            }
+            if (cube.id == scene.selectedId) row.setBackgroundColor(SELECTED)
+            list.addView(row)
+        }
+        val c = scene.selected()
+        info.text = if (c == null) "Koi object nahi"
+            else "Cube ${c.id}\n\nX: ${c.x}\nY: ${c.y}\nZ: ${c.z}"
+    }
+
+    private fun moveRow(axis: String, x: Float, y: Float, z: Float): LinearLayout {
+        val row = panel(LinearLayout.HORIZONTAL)
+        row.addView(button("$axis  -") { scene.move(-x, -y, -z); refresh() })
+        row.addView(button("$axis  +") { scene.move(x, y, z); refresh() })
+        return row
+    }
+
+    private fun panel(direction: Int): LinearLayout {
+        val p = LinearLayout(this)
+        p.orientation = direction
+        p.gravity = if (direction == LinearLayout.HORIZONTAL) Gravity.CENTER_VERTICAL else Gravity.TOP
+        p.setBackgroundColor(PANEL)
+        p.setPadding(dp(4), dp(4), dp(4), dp(4))
+        return p
+    }
+
+    private fun text(value: String): TextView {
+        val t = TextView(this)
+        t.text = value
+        t.textSize = 16f
+        t.setTextColor(Color.WHITE)
+        t.setPadding(dp(10), dp(8), dp(10), dp(8))
+        return t
+    }
+
+    private fun button(label: String, action: () -> Unit): TextView {
+        val b = text(label)
+        b.gravity = Gravity.CENTER
+        b.setBackgroundColor(BUTTON)
         b.setOnClickListener { action() }
+        val size = LinearLayout.LayoutParams(-2, dp(40))
+        size.setMargins(dp(4), dp(3), dp(4), dp(3))
+        b.layoutParams = size
         return b
     }
+
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     override fun onResume() {
         super.onResume()
@@ -65,5 +147,11 @@ class MainActivity : Activity() {
                 View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
                 View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
         }
+    }
+
+    private companion object {
+        val PANEL = Color.rgb(32, 33, 40)
+        val BUTTON = Color.rgb(55, 57, 68)
+        val SELECTED = Color.rgb(50, 100, 200)
     }
 }
