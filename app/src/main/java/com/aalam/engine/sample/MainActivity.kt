@@ -57,6 +57,10 @@ class MainActivity : Activity() {
             if (scene.load(sceneFile())) refresh() else toast("Pehle Save karo")
         })
 
+        toolbar.addView(button("2D") {
+            startActivity(android.content.Intent(this, com.aalam.engine.d2.Editor2DActivity::class.java))
+        })
+
         list = panel(LinearLayout.VERTICAL)
         val left = ScrollView(this)
         left.setBackgroundColor(PANEL)
