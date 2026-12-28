@@ -1,5 +1,6 @@
 package com.aalam.engine.core
 
+import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 
 data class Cube(val id: Int, val x: Float, val y: Float, val z: Float)
@@ -41,5 +42,28 @@ class Scene {
     fun delete() {
         cubes.removeAll { it.id == selectedId }
         selectedId = cubes.lastOrNull()?.id ?: 0
+    }
+
+    // har line: id,x,y,z
+    fun save(file: File) {
+        file.writeText(cubes.joinToString("\n") { "${it.id},${it.x},${it.y},${it.z}" })
+    }
+
+    fun load(file: File): Boolean {
+        if (!file.exists()) return false
+        val loaded = file.readLines().mapNotNull { line ->
+            val p = line.split(",")
+            if (p.size != 4) return@mapNotNull null
+            val id = p[0].toIntOrNull() ?: return@mapNotNull null
+            val x = p[1].toFloatOrNull() ?: return@mapNotNull null
+            val y = p[2].toFloatOrNull() ?: return@mapNotNull null
+            val z = p[3].toFloatOrNull() ?: return@mapNotNull null
+            Cube(id, x, y, z)
+        }
+        cubes.clear()
+        cubes.addAll(loaded)
+        nextId = (loaded.maxOfOrNull { it.id } ?: 0) + 1
+        selectedId = loaded.lastOrNull()?.id ?: 0
+        return true
     }
 }
