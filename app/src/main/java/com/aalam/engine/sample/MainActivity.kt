@@ -12,8 +12,10 @@ import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import com.aalam.engine.core.Scene
 import com.aalam.engine.render.CubeView
+import java.io.File
 
 class MainActivity : Activity() {
     private val scene = Scene()
@@ -44,6 +46,14 @@ class MainActivity : Activity() {
         toolbar.addView(button("+ Cube") { scene.add(); refresh() })
         toolbar.addView(button("Delete") { scene.delete(); refresh() })
 
+        toolbar.addView(button("Save") {
+            scene.save(sceneFile())
+            toast("Scene save ho gaya")
+        })
+        toolbar.addView(button("Load") {
+            if (scene.load(sceneFile())) refresh() else toast("Pehle Save karo")
+        })
+
         list = panel(LinearLayout.VERTICAL)
         val left = ScrollView(this)
         left.setBackgroundColor(PANEL)
@@ -67,9 +77,15 @@ class MainActivity : Activity() {
         root.addView(middle, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
 
-        scene.add()
+        // save kiya hua scene ho to wahi kholo
+        if (!scene.load(sceneFile())) scene.add()
         refresh()
     }
+
+    private fun sceneFile() = File(filesDir, "scene.txt")
+
+    private fun toast(message: String) =
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
 
     // list aur right panel ko scene ke hisaab se dobara banao
     private fun refresh() {
