@@ -27,6 +27,7 @@ class Editor2DActivity : Activity() {
             b.setOnClickListener { action(b) }
             bar.addView(b, LinearLayout.LayoutParams(0, -2, 1f))
         }
+        button("3D") { finish() }
         button("Play") {
             playing = !playing
             it.text = if (playing) "Stop" else "Play"
