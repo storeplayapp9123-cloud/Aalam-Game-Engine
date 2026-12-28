@@ -3,65 +3,75 @@ package com.aalam.engine.core
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 
-data class Cube(val id: Int, val x: Float, val y: Float, val z: Float)
+enum class Shape { CUBE, SPHERE, PLANE }
+
+data class SceneObject(
+    val id: Int, val shape: Shape,
+    val x: Float, val y: Float, val z: Float,
+    val size: Float = 1f, val color: Int = 0
+) {
+    val name get() = shape.name.lowercase().replaceFirstChar { it.uppercase() } + " " + id
+}
 
 // UI thread badalta hai, GL thread padhta hai, isliye CopyOnWriteArrayList
 class Scene {
-    val cubes = CopyOnWriteArrayList<Cube>()
+    val objects = CopyOnWriteArrayList<SceneObject>()
     @Volatile var selectedId = 0
     private var nextId = 1
 
-    fun add() {
-        var x = 0f
-        var z = 0f
+    fun add(shape: Shape) {
         // pehli khaali jagah dhoondo
         val steps = floatArrayOf(0f, 1.5f, -1.5f, 3f, -3f)
-        search@ for (pz in steps) {
-            for (px in steps) {
-                if (cubes.none { it.x == px && it.z == pz }) {
-                    x = px
-                    z = pz
-                    break@search
-                }
-            }
-        }
-        val cube = Cube(nextId++, x, 0f, z)
-        cubes.add(cube)
-        selectedId = cube.id
+        val spot = steps.flatMap { z -> steps.map { x -> x to z } }
+            .firstOrNull { (x, z) -> objects.none { it.x == x && it.z == z } } ?: (0f to 0f)
+        val item = SceneObject(nextId, shape, spot.first, 0f, spot.second, color = nextId % 6)
+        nextId++
+        objects.add(item)
+        selectedId = item.id
     }
 
-    fun selected(): Cube? = cubes.firstOrNull { it.id == selectedId }
+    fun selected(): SceneObject? = objects.firstOrNull { it.id == selectedId }
 
-    fun move(dx: Float, dy: Float, dz: Float) {
-        val i = cubes.indexOfFirst { it.id == selectedId }
-        if (i < 0) return
-        val c = cubes[i]
-        cubes[i] = c.copy(x = c.x + dx, y = c.y + dy, z = c.z + dz)
+    private fun change(edit: (SceneObject) -> SceneObject) {
+        val i = objects.indexOfFirst { it.id == selectedId }
+        if (i >= 0) objects[i] = edit(objects[i])
     }
+
+    fun move(dx: Float, dy: Float, dz: Float) =
+        change { it.copy(x = it.x + dx, y = it.y + dy, z = it.z + dz) }
+
+    fun resize(delta: Float) = change { it.copy(size = (it.size + delta).coerceIn(0.5f, 5f)) }
+
+    fun nextColor() = change { it.copy(color = (it.color + 1) % 6) }
 
     fun delete() {
-        cubes.removeAll { it.id == selectedId }
-        selectedId = cubes.lastOrNull()?.id ?: 0
+        objects.removeAll { it.id == selectedId }
+        selectedId = objects.lastOrNull()?.id ?: 0
     }
 
-    // har line: id,x,y,z
+    // har line: id,shape,x,y,z,size,color
     fun save(file: File) {
-        file.writeText(cubes.joinToString("\n") { "${it.id},${it.x},${it.y},${it.z}" })
+        file.writeText(objects.joinToString("\n") {
+            "${it.id},${it.shape},${it.x},${it.y},${it.z},${it.size},${it.color}"
+        })
     }
 
     fun load(file: File): Boolean {
         if (!file.exists()) return false
         val loaded = file.readLines().mapNotNull { line ->
-            val p = line.split(",")
-            if (p.size != 4) return@mapNotNull null
-            val id = p[0].toIntOrNull() ?: return@mapNotNull null
-            val x = p[1].toFloatOrNull() ?: return@mapNotNull null
-            val y = p[2].toFloatOrNull() ?: return@mapNotNull null
-            val z = p[3].toFloatOrNull() ?: return@mapNotNull null
-            Cube(id, x, y, z)
+            try {
+                val p = line.split(",")
+                SceneObject(
+                    p[0].toInt(), Shape.valueOf(p[1]),
+                    p[2].toFloat(), p[3].toFloat(), p[4].toFloat(),
+                    p[5].toFloat(), p[6].toInt().coerceIn(0, 5)
+                )
+            } catch (e: Exception) {
+                null
+            }
         }
-        cubes.clear()
-        cubes.addAll(loaded)
+        objects.clear()
+        objects.addAll(loaded)
         nextId = (loaded.maxOfOrNull { it.id } ?: 0) + 1
         selectedId = loaded.lastOrNull()?.id ?: 0
         return true
