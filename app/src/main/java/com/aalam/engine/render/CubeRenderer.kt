@@ -4,6 +4,10 @@ import android.opengl.GLES20
 import android.opengl.GLSurfaceView
 import android.opengl.Matrix
 import com.aalam.engine.core.Scene
+import com.aalam.engine.core.Shape
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
@@ -17,6 +21,14 @@ class CubeRenderer(private val scene: Scene) : GLSurfaceView.Renderer {
     @Volatile var distance = 9f
 
     private lateinit var grid: FloatBuffer
+    private lateinit var sphere: FloatBuffer
+    private lateinit var plane: FloatBuffer
+    private var sphereCount = 0
+    private val palette = arrayOf(
+        floatArrayOf(0.9f, 0.3f, 0.3f), floatArrayOf(0.3f, 0.8f, 0.4f),
+        floatArrayOf(0.3f, 0.55f, 0.95f), floatArrayOf(0.95f, 0.8f, 0.3f),
+        floatArrayOf(0.75f, 0.4f, 0.9f), floatArrayOf(0.85f, 0.85f, 0.85f)
+    )
     private val object3d = FloatArray(16)
     private val projection = FloatArray(16)
     private val camera = FloatArray(16)
@@ -68,6 +80,28 @@ class CubeRenderer(private val scene: Scene) : GLSurfaceView.Renderer {
             .order(ByteOrder.nativeOrder()).asFloatBuffer()
         for (v in lines) grid.put(v)
         grid.position(0)
+
+        plane = buffer(listOf(
+            -1f, 0f, -1f, 1f, 0f, -1f, 1f, 0f, 1f,
+            -1f, 0f, -1f, 1f, 0f, 1f, -1f, 0f, 1f
+        ))
+
+        val ball = ArrayList<Float>()
+        val rings = 12
+        val parts = 18
+        fun point(r: Int, p: Int) {
+            val a = PI * r / rings
+            val b = 2 * PI * p / parts
+            ball.add((sin(a) * cos(b)).toFloat())
+            ball.add(cos(a).toFloat())
+            ball.add((sin(a) * sin(b)).toFloat())
+        }
+        for (r in 0 until rings) for (p in 0 until parts) {
+            point(r, p); point(r + 1, p); point(r + 1, p + 1)
+            point(r, p); point(r + 1, p + 1); point(r, p + 1)
+        }
+        sphere = buffer(ball)
+        sphereCount = ball.size / 3
     }
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
@@ -97,17 +131,41 @@ class CubeRenderer(private val scene: Scene) : GLSurfaceView.Renderer {
         GLES20.glVertexAttribPointer(position, 3, GLES20.GL_FLOAT, false, 12, grid)
         GLES20.glDrawArrays(GLES20.GL_LINES, 0, 44)
 
-        // cubes: selected wala safed sa chamakta hai
-        GLES20.glVertexAttribPointer(position, 3, GLES20.GL_FLOAT, false, 12, vertices)
-        for (cube in scene.cubes) {
-            val glow = if (cube.id == scene.selectedId) 0.6f else 0f
-            GLES20.glUniform4f(color, 1f, 1f, 1f, glow)
-            Matrix.translateM(object3d, 0, model, 0, cube.x, cube.y + 0.5f, cube.z)
-            Matrix.scaleM(object3d, 0, 0.5f, 0.5f, 0.5f)
+        // objects: selected wala halka safed
+        for (item in scene.objects) {
+            val c = palette[item.color]
+            val glow = if (item.id == scene.selectedId) 0.45f else 0f
+            GLES20.glUniform4f(color,
+                c[0] + (1f - c[0]) * glow,
+                c[1] + (1f - c[1]) * glow,
+                c[2] + (1f - c[2]) * glow, 0f)
+            val mesh = when (item.shape) {
+                Shape.CUBE -> vertices
+                Shape.SPHERE -> sphere
+                Shape.PLANE -> plane
+            }
+            val count = when (item.shape) {
+                Shape.CUBE -> 36
+                Shape.SPHERE -> sphereCount
+                Shape.PLANE -> 6
+            }
+            val half = item.size * 0.5f
+            val lift = if (item.shape == Shape.PLANE) 0.01f else half
+            Matrix.translateM(object3d, 0, model, 0, item.x, item.y + lift, item.z)
+            Matrix.scaleM(object3d, 0, half, half, half)
             Matrix.multiplyMM(mvp, 0, viewProjection, 0, object3d, 0)
             GLES20.glUniformMatrix4fv(matrix, 1, false, mvp, 0)
-            GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 36)
+            GLES20.glVertexAttribPointer(position, 3, GLES20.GL_FLOAT, false, 12, mesh)
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, count)
         }
+    }
+
+    private fun buffer(data: List<Float>): FloatBuffer {
+        val b = ByteBuffer.allocateDirect(data.size * 4)
+            .order(ByteOrder.nativeOrder()).asFloatBuffer()
+        for (v in data) b.put(v)
+        b.position(0)
+        return b
     }
 
     private fun shader(type: Int, source: String): Int {
@@ -125,7 +183,8 @@ class CubeRenderer(private val scene: Scene) : GLSurfaceView.Renderer {
             varying vec3 vColor;
             void main() {
                 gl_Position = uMvp * aPosition;
-                vColor = mix(aPosition.xyz * 0.5 + 0.5, uColor.rgb, uColor.a);
+                float shade = 0.75 + 0.15 * aPosition.y + 0.08 * aPosition.x + 0.04 * aPosition.z;
+                vColor = uColor.rgb * mix(shade, 1.0, uColor.a);
             }
         """
         private const val FRAGMENT = """
