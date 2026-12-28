@@ -14,6 +14,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import com.aalam.engine.core.Scene
+import com.aalam.engine.core.Shape
 import com.aalam.engine.render.CubeView
 import java.io.File
 
@@ -43,7 +44,9 @@ class MainActivity : Activity() {
 
         val toolbar = panel(LinearLayout.HORIZONTAL)
         toolbar.addView(text("Aalam Engine    "))
-        toolbar.addView(button("+ Cube") { scene.add(); refresh() })
+        toolbar.addView(button("+ Cube") { scene.add(Shape.CUBE); refresh() })
+        toolbar.addView(button("+ Sphere") { scene.add(Shape.SPHERE); refresh() })
+        toolbar.addView(button("+ Plane") { scene.add(Shape.PLANE); refresh() })
         toolbar.addView(button("Delete") { scene.delete(); refresh() })
 
         toolbar.addView(button("Save") {
@@ -65,6 +68,11 @@ class MainActivity : Activity() {
         right.addView(moveRow("X", 0.5f, 0f, 0f))
         right.addView(moveRow("Y", 0f, 0.5f, 0f))
         right.addView(moveRow("Z", 0f, 0f, 0.5f))
+        val sizes = panel(LinearLayout.HORIZONTAL)
+        sizes.addView(button("Size -") { scene.resize(-0.5f); refresh() })
+        sizes.addView(button("Size +") { scene.resize(0.5f); refresh() })
+        right.addView(sizes)
+        right.addView(button("Colour badlo") { scene.nextColor(); refresh() })
 
         val middle = LinearLayout(this)
         middle.addView(left, LinearLayout.LayoutParams(dp(200), -1))
@@ -78,7 +86,7 @@ class MainActivity : Activity() {
         setContentView(root)
 
         // save kiya hua scene ho to wahi kholo
-        if (!scene.load(sceneFile())) scene.add()
+        if (!scene.load(sceneFile())) scene.add(Shape.CUBE)
         refresh()
     }
 
@@ -91,17 +99,17 @@ class MainActivity : Activity() {
     private fun refresh() {
         list.removeAllViews()
         list.addView(text("Objects"))
-        for (cube in scene.cubes) {
-            val row = button("Cube ${cube.id}") {
-                scene.selectedId = cube.id
+        for (item in scene.objects) {
+            val row = button(item.name) {
+                scene.selectedId = item.id
                 refresh()
             }
-            if (cube.id == scene.selectedId) row.setBackgroundColor(SELECTED)
+            if (item.id == scene.selectedId) row.setBackgroundColor(SELECTED)
             list.addView(row)
         }
-        val c = scene.selected()
-        info.text = if (c == null) "Koi object nahi"
-            else "Cube ${c.id}\n\nX: ${c.x}\nY: ${c.y}\nZ: ${c.z}"
+        val o = scene.selected()
+        info.text = if (o == null) "Koi object nahi"
+            else "${o.name}\n\nX: ${o.x}\nY: ${o.y}\nZ: ${o.z}\nSize: ${o.size}"
     }
 
     private fun moveRow(axis: String, x: Float, y: Float, z: Float): LinearLayout {
